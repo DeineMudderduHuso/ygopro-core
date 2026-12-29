@@ -54,6 +54,70 @@ interpreter::interpreter(duel* pd, bool enable_unsafe_libraries)
 	scriptlib::open_grouplib(lua_state);
 	scriptlib::open_duellib(lua_state);
 	scriptlib::open_debuglib(lua_state);
+		// Duelist's Era Rule Hook: Max. 1 Negate per turn per player (incl. Handtraps)
+	// Resets automatically whenever Duel.GetTurnCount() changes.
+	const char* era_negate_hook = R"(
+		do
+			local era_state = { turn = -1, count = { [0] = 0, [1] = 0 } }
+			local function era_sync_turn()
+				local t = (Duel and Duel.GetTurnCount) and Duel.GetTurnCount() or 0
+				if t ~= era_state.turn then
+					era_state.turn = t
+					era_state.count[0] = 0
+					era_state.count[1] = 0
+				end
+			end
+			local function era_can_negate(tp)
+				era_sync_turn()
+				local p = (tp == 1) and 1 or 0
+				return (era_state.count[p] or 0) < 1
+			end
+			local function era_consume_negate(tp)
+				era_sync_turn()
+				local p = (tp == 1) and 1 or 0
+				era_state.count[p] = (era_state.count[p] or 0) + 1
+			end
+			if Duel and Duel.NegateActivation then
+				local orig_neg_act = Duel.NegateActivation
+				Duel.NegateActivation = function(chainv, ...)
+					local tp = (Duel.GetTurnPlayer and Duel.GetTurnPlayer()) or 0
+					if not era_can_negate(tp) then
+						return false
+					end
+					local res = orig_neg_act(chainv, ...)
+					if res then
+						era_consume_negate(tp)
+					end
+					return res
+				end
+			end
+			if Duel and Duel.NegateEffect then
+				local orig_neg_eff = Duel.NegateEffect
+				Duel.NegateEffect = function(chainv, ...)
+					local tp = (Duel.GetTurnPlayer and Duel.GetTurnPlayer()) or 0
+					if not era_can_negate(tp) then
+						return false
+					end
+					local res = orig_neg_eff(chainv, ...)
+					if res then
+						era_consume_negate(tp)
+					end
+					return res
+				end
+			end
+		end
+	)";
+	if (luaL_dostring(lua_state, era_negate_hook) != LUA_OK) {
+		interpreter::sprintf(pduel->strbuffer, "Duelist's Era Hook Error: %s", lua_tostring(lua_state, -1));
+		handle_message(pduel, 1);
+		lua_pop(lua_state, 1);
+	}
+
+	//extra scripts
+	load_script("./script/constant.lua");
+	load_script("./script/utility.lua");
+	load_script("./script/procedure.lua");
+}
 	//extra scripts
 	load_script("./script/constant.lua");
 	load_script("./script/utility.lua");
