@@ -118,11 +118,6 @@ interpreter::interpreter(duel* pd, bool enable_unsafe_libraries)
 	load_script("./script/utility.lua");
 	load_script("./script/procedure.lua");
 }
-	//extra scripts
-	load_script("./script/constant.lua");
-	load_script("./script/utility.lua");
-	load_script("./script/procedure.lua");
-}
 interpreter::~interpreter() {
 	lua_close(lua_state);
 }
