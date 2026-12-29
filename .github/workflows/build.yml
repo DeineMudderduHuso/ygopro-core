@@ -5,7 +5,9 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
+workflow_dispatch: null
+
+push:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
