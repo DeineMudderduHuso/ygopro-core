@@ -5,12 +5,12 @@ concurrency:
   cancel-in-progress: true
 
 on:
-workflow_dispatch: null
-
-push:
+  workflow_dispatch:
+  push:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+
 
 permissions:
   contents: read
